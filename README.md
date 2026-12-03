@@ -90,7 +90,24 @@ mentioning `never`, `readonly`, or `enum`, the version is too old.
 4. Delete the ZIP afterwards.
 5. Create the database, then import `schema.sql` via **phpMyAdmin**.
 6. Edit `htdocs/config.php` with the database name, user, and password.
-7. Visit your subdomain.
+7. Open **`check.php`** to diagnose any problem (see below).
+8. Visit your subdomain.
+
+### Diagnose with check.php
+
+Because free hosts hide PHP errors, upload `check.php` too and open:
+
+```
+https://yoursite.profreehost.com/check.php?key=SETUP2026
+```
+
+It reports the PHP version, required extensions, session support, file layout,
+database connection, the `contacts` table, table columns and character set — and
+for each failure gives the specific fix. If the table is missing it offers a
+one-click create button.
+
+**Change `CHECK_KEY` in `check.php` before uploading, and delete the file once
+the site works.** It exposes database details to anyone who knows the key.
 
 ## Deploy to cPanel
 
