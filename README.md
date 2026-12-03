@@ -85,6 +85,9 @@ define('DB_USER', 'youraccount_cruduser');
 define('DB_PASS', 'your-strong-password');
 ```
 
+If you get a `[2002] No such file or directory` error, change `DB_HOST` to
+`'127.0.0.1'` — see Troubleshooting below for why.
+
 Then switch off debug output for the live site:
 
 ```php
@@ -94,10 +97,18 @@ define('APP_DEBUG', false);
 **Do not commit real credentials.** If you deploy from GitHub, either:
 
 - keep the repository private, or
-- leave `config.php` with placeholder values and set the real values as
-  environment variables in `.htaccess` (uncomment the `SetEnv` lines at the bottom
-  of `.htaccess`). `config.php` reads `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_HOST`,
-  and `APP_DEBUG` from the environment first.
+- leave `config.php` with placeholder values and supply the real ones as
+  environment variables in `.htaccess` (uncomment the `SetEnv` lines at the
+  bottom of the file).
+
+`config.php` reads `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_HOST`, `DB_PORT`,
+`DB_SOCKET`, `APP_NAME`, and `APP_DEBUG` from the environment first, so either
+approach works. It also accepts two optional settings for unusual hosts:
+
+```php
+define('DB_PORT', '3306');                        // non-standard MySQL port
+define('DB_SOCKET', '/var/lib/mysql/mysql.sock'); // explicit Unix socket
+```
 
 ### 5. Open the site
 
@@ -132,7 +143,33 @@ add a login and consider disabling public access to the app entirely.
 
 ## Troubleshooting
 
-**"Database connection failed"**
+**"Database connection failed: SQLSTATE[HY000] [2002] No such file or directory"**
+
+This is the most common cPanel error, and it is a *transport* problem, not a
+password problem. `localhost` tells PHP's MySQL driver to connect through a Unix
+socket, but the socket path compiled into PHP often doesn't exist on shared
+hosting. The app now tries several transports automatically: `127.0.0.1` over TCP
+first, then the platform-default socket, then the usual cPanel locations
+(`/var/lib/mysql/mysql.sock`, `/tmp/mysql.sock`, `/var/run/mysqld/mysqld.sock`).
+
+If it still fails, set the host explicitly in `config.php`:
+
+```php
+define('DB_HOST', '127.0.0.1');   // forces TCP, fixes most [2002] errors
+```
+
+Or point at the real socket if your host uses one (ask support, or check
+cPanel → MySQL® Databases → the connection string shown there):
+
+```php
+define('DB_SOCKET', '/var/lib/mysql/mysql.sock');
+```
+
+With `APP_DEBUG` set to `true`, the error page lists every transport that was
+tried along with each failure reason, which usually identifies the right one
+immediately.
+
+**"Database connection failed"** (any other message)
 Check `DB_NAME` / `DB_USER` for the cPanel prefix (`youraccount_`), confirm the user
 was added to the database with all privileges, and keep `DB_HOST` as `localhost`
 on cPanel.

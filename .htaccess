@@ -22,3 +22,8 @@ Options -Indexes
 # SetEnv DB_USER cpaneluser_cruduser
 # SetEnv DB_PASS your-database-password
 # SetEnv APP_DEBUG 0
+#
+# If you get "[2002] No such file or directory", use 127.0.0.1 instead of
+# localhost (forces TCP), or point at the server's socket:
+# SetEnv DB_HOST 127.0.0.1
+# SetEnv DB_SOCKET /var/lib/mysql/mysql.sock

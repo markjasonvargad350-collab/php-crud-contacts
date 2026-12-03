@@ -19,7 +19,14 @@ define('DB_NAME', getenv('DB_NAME') ?: 'crudapp');
 define('DB_USER', getenv('DB_USER') ?: 'root');
 define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
 
-define('APP_NAME', 'Contact Manager');
+// Optional. Leave DB_PORT empty to use the default (3306).
+define('DB_PORT', getenv('DB_PORT') ?: '');
+
+// Optional. Path to the MySQL socket on Unix hosts, e.g. '/var/lib/mysql/mysql.sock'.
+// Leave empty to auto-detect. Only used when DB_HOST is 'localhost'.
+define('DB_SOCKET', getenv('DB_SOCKET') ?: '');
+
+define('APP_NAME', getenv('APP_NAME') ?: 'Contact Manager');
 
 // Set to false on live hosting to hide error details from visitors.
 define('APP_DEBUG', (getenv('APP_DEBUG') ?: '1') === '1');

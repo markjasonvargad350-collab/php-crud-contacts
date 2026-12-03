@@ -9,29 +9,115 @@ if (session_status() === PHP_SESSION_NONE) {
 
 /**
  * Shared PDO connection.
+ *
+ * Shared hosts differ on how MySQL is reachable: some accept TCP on
+ * 127.0.0.1, others only expose a Unix socket whose path is not compiled
+ * into PHP (the cause of "[2002] No such file or directory" with
+ * host=localhost). We try each reasonable candidate and keep the first
+ * that connects, so the app works without per-host socket tuning.
  */
 function db(): PDO
 {
     static $pdo = null;
 
-    if ($pdo === null) {
-        $dsn = sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', DB_HOST, DB_NAME);
+    if ($pdo !== null) {
+        return $pdo;
+    }
 
+    $options = [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ];
+
+    // Build candidate connections in priority order.
+    // Note: to the MySQL driver, host=localhost means "use a Unix socket".
+    // When that socket path is not compiled into PHP you get
+    // "[2002] No such file or directory", so a local host is tried over
+    // TCP first. A non-local DB_HOST is always honoured as-is.
+    $attempts = [];
+
+    $isLocal = in_array(DB_HOST, ['localhost', '127.0.0.1', '::1', ''], true);
+
+    if (DB_SOCKET !== '') {
+        $attempts[] = [
+            'socket ' . DB_SOCKET,
+            sprintf('mysql:unix_socket=%s;dbname=%s;charset=utf8mb4', DB_SOCKET, DB_NAME),
+        ];
+    }
+
+    if ($isLocal) {
+        $attempts[] = [
+            'tcp 127.0.0.1' . (DB_PORT !== '' ? ':' . DB_PORT : ''),
+            sprintf(
+                'mysql:host=127.0.0.1%s;dbname=%s;charset=utf8mb4',
+                DB_PORT !== '' ? ';port=' . DB_PORT : '',
+                DB_NAME
+            ),
+        ];
+
+        // Platform default socket, then the common cPanel/CentOS locations.
+        $attempts[] = [
+            'default socket',
+            sprintf('mysql:dbname=%s;charset=utf8mb4', DB_NAME),
+        ];
+
+        foreach (['/var/lib/mysql/mysql.sock', '/tmp/mysql.sock', '/var/run/mysqld/mysqld.sock'] as $sock) {
+            $attempts[] = [
+                'socket ' . $sock,
+                sprintf('mysql:unix_socket=%s;dbname=%s;charset=utf8mb4', $sock, DB_NAME),
+            ];
+        }
+    } else {
+        // Explicit remote host: honour it exactly, no local fallbacks.
+        $attempts[] = [
+            'tcp ' . DB_HOST . (DB_PORT !== '' ? ':' . DB_PORT : ''),
+            sprintf(
+                'mysql:host=%s%s;dbname=%s;charset=utf8mb4',
+                DB_HOST,
+                DB_PORT !== '' ? ';port=' . DB_PORT : '',
+                DB_NAME
+            ),
+        ];
+    }
+
+    $failures = [];
+
+    foreach ($attempts as [$label, $dsn]) {
         try {
-            $pdo = new PDO($dsn, DB_USER, DB_PASS, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
+            $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+
+            return $pdo;
         } catch (PDOException $e) {
-            http_response_code(500);
-            exit(APP_DEBUG
-                ? 'Database connection failed: ' . htmlspecialchars($e->getMessage())
-                : 'Database connection failed. Check config.php.');
+            $failures[] = $label . ' -> ' . $e->getMessage();
+
+            // A credential/database error will not be fixed by trying a
+            // different transport, so stop immediately.
+            $driverCode = (int) ($e->errorInfo[1] ?? 0);
+            if (in_array($driverCode, [1044, 1045, 1049], true)) {
+                $pdo = null;
+                break;
+            }
         }
     }
 
-    return $pdo;
+    $pdo = null;
+    http_response_code(500);
+
+    if (!APP_DEBUG) {
+        exit('Database connection failed. Check config.php and the error log.');
+    }
+
+    $out = 'Database connection failed.<br><br><strong>Tried:</strong><br>'
+        . implode('<br>', array_map('htmlspecialchars', $failures))
+        . '<br><br><strong>Hints:</strong><ul>'
+        . '<li>Use host <code>127.0.0.1</code> instead of <code>localhost</code> to force TCP.</li>'
+        . '<li>cPanel database and user names need the account prefix, e.g. <code>myacct_crudapp</code>.</li>'
+        . '<li>If the host requires a socket, set it explicitly: '
+        . '<code>define(\'DB_SOCKET\', \'/var/lib/mysql/mysql.sock\');</code></li>'
+        . '<li>Check the exact names under cPanel &rarr; MySQL&reg; Databases.</li></ul>';
+
+    exit($out);
 }
 
 /**
