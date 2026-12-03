@@ -1,0 +1,4 @@
+# Normalize line endings so files run correctly on Linux/cPanel
+* text=auto eol=lf
+*.png binary
+*.jpg binary

@@ -1,0 +1,24 @@
+# cPanel / Apache configuration
+
+# Disable directory listing
+Options -Indexes
+
+# Block direct access to SQL dumps and helper files
+<FilesMatch "\.(sql|md|log|ini)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Uncomment to configure the database through environment variables instead of
+# editing config.php (useful when this repository is public):
+#
+# SetEnv DB_HOST localhost
+# SetEnv DB_NAME cpaneluser_crudapp
+# SetEnv DB_USER cpaneluser_cruduser
+# SetEnv DB_PASS your-database-password
+# SetEnv APP_DEBUG 0
