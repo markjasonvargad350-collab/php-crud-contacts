@@ -43,7 +43,60 @@ file, set four values in `config.php`, and it runs.
     └── style.css             Styles
 ```
 
+## ProFreeHost / iFastNet / InfinityFree
+
+These free hosts run **VistaPanel**, not real cPanel. The steps are nearly the
+same, with four differences that matter:
+
+### 1. The web root is `htdocs`, not `public_html`
+
+Files go in **`htdocs/`**. There is no `public_html`. Uploading to the wrong
+folder is the single most common reason a free-host site shows a default page or
+a 404.
+
+### 2. Database hostname
+
+Create the database in **MySQL Databases** (VistaPanel, under the "Databases"
+section). The panel usually shows `localhost`; if the app cannot connect, copy
+the **Sql Server** hostname shown on that page (on some iFastNet plans it looks
+like `sqlXXX.infinityfree.com` or `sqlXXX.epizy.com`) and set it in `config.php`:
+
+```php
+define('DB_HOST', 'sql123.yourhost.com');
+```
+
+Because that is a non-local host, the app will use it exactly and will not fall
+back to a local socket.
+
+### 3. Check the PHP version
+
+Free plans sometimes default to an older PHP. This app now runs on **PHP 7.4+**,
+but check the version in VistaPanel → **PHP Configuration** (or "Select PHP
+Version"). Pick **8.1 or newer** if offered. If you ever see a parse error
+mentioning `never`, `readonly`, or `enum`, the version is too old.
+
+### 4. Free-host limits
+
+- **No email sending**, so no password-reset flows — this app has no login anyway.
+- **Inactivity suspension**: free accounts are suspended when unused. Log in to
+  the panel periodically, or the site will go offline.
+- **No shell/Composer** — not needed here.
+
+### Upload checklist
+
+1. VistaPanel → **Online File Manager** → open **`htdocs`**.
+2. Delete the default `index.html` / `default.php` if present, so `index.php` is used.
+3. Upload `php-crud-deploy.zip` from this repository and **Extract** it in `htdocs`.
+4. Delete the ZIP afterwards.
+5. Create the database, then import `schema.sql` via **phpMyAdmin**.
+6. Edit `htdocs/config.php` with the database name, user, and password.
+7. Visit your subdomain.
+
 ## Deploy to cPanel
+
+> **Using ProFreeHost / iFastNet / InfinityFree?** See the
+> [ProFreeHost section](#profreehost-ifastnet-infinityfree) below first — the
+> web root is `htdocs`, not `public_html`, and the panel is VistaPanel.
 
 ### 1. Create the database and user
 

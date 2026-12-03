@@ -8,6 +8,28 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 /**
+ * Character-safe length counter.
+ *
+ * Some free hosts (ProFreeHost/iFastNet among them) ship without the
+ * mbstring extension. Fall back to a UTF-8 aware count so validation
+ * never fatals on those servers.
+ */
+if (!function_exists('text_length')) {
+    function text_length(string $value): int
+    {
+        if (function_exists('mb_strlen')) {
+            return mb_strlen($value, 'UTF-8');
+        }
+
+        // Counts UTF-8 characters without mbstring: continuation bytes
+        // (0b10xxxxxx) are not character starts.
+        $count = preg_match_all('/[\x00-\x7F]|[\xC0-\xFF]/', $value);
+
+        return $count === false ? strlen($value) : $count;
+    }
+}
+
+/**
  * Shared PDO connection.
  *
  * Shared hosts differ on how MySQL is reachable: some accept TCP on
@@ -130,8 +152,11 @@ function e(?string $value): string
 
 /**
  * Redirect and stop.
+ *
+ * Declared void rather than never so the app also runs on PHP 7.4,
+ * which some free hosts still default to. (never requires PHP 8.1+.)
  */
-function redirect(string $url): never
+function redirect(string $url): void
 {
     header('Location: ' . $url);
     exit;
@@ -193,25 +218,25 @@ function validate_contact(array $data): array
 
     if ($data['name'] === '') {
         $errors['name'] = 'Name is required.';
-    } elseif (mb_strlen($data['name']) > 100) {
+    } elseif (text_length($data['name']) > 100) {
         $errors['name'] = 'Name must be 100 characters or fewer.';
     }
 
     if ($data['email'] !== '' && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
         $errors['email'] = 'Enter a valid email address.';
-    } elseif (mb_strlen($data['email']) > 190) {
+    } elseif (text_length($data['email']) > 190) {
         $errors['email'] = 'Email must be 190 characters or fewer.';
     }
 
-    if (mb_strlen($data['phone']) > 30) {
+    if (text_length($data['phone']) > 30) {
         $errors['phone'] = 'Phone must be 30 characters or fewer.';
     }
 
-    if (mb_strlen($data['company']) > 120) {
+    if (text_length($data['company']) > 120) {
         $errors['company'] = 'Company must be 120 characters or fewer.';
     }
 
-    if (mb_strlen($data['notes']) > 1000) {
+    if (text_length($data['notes']) > 1000) {
         $errors['notes'] = 'Notes must be 1,000 characters or fewer.';
     }
 
